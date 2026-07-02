@@ -414,7 +414,7 @@ function LimitReachedBanner({ onUpgrade }: { onUpgrade: () => void }) {
       </div>
       <button onClick={onUpgrade}
         className="w-full py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-[0.98]"
-        style={{ background: "hsl(var(--foreground))", color: "hsl(var(--background))" }}>
+        style={{ background: "hsl(215 85% 55%)", color: "white" }}>
         <span className="flex items-center justify-center gap-1.5">
           <Crown size={13} />
           Get Unlimited — from $29/mo
@@ -822,9 +822,9 @@ export default function Chat() {
   const openPremium = (byLimit = false) => { setPremiumTriggeredByLimit(byLimit); setShowPremium(true); };
 
   useEffect(() => {
-    // If a free user somehow has a paid model stored, reset to qwen
-    if (!isPremium && model === "deepseek") {
-      setModel("qwen");
+    // Free users use Agent 1 (deepseek); reset qwen to deepseek for free users
+    if (!isPremium && model === "qwen") {
+      setModel("deepseek");
     }
   }, [isPremium, model, setModel]);
 
@@ -1135,44 +1135,48 @@ export default function Chat() {
 
           {/* Model selector */}
           <div className="relative flex-shrink-0">
-            {isPremium ? (
-              <>
-                <button onClick={e => { e.stopPropagation(); setShowModelMenu(v => !v); }}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all active:scale-95"
-                  style={{ background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))", color: "hsl(var(--foreground))" }}>
-                  {MODEL_LABELS[model]}
-                  <ChevronDown size={12} style={{ color: "hsl(var(--muted-foreground))" }} />
-                </button>
-                {showModelMenu && (
-                  <div className="absolute right-0 top-full mt-1.5 z-50 min-w-[185px] rounded-xl overflow-hidden"
-                    style={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", boxShadow: "0 8px 24px rgba(0,0,0,0.18)" }}
-                    onClick={e => e.stopPropagation()}>
-                    {(["deepseek"] satisfies Model[]).map(m => (
-                      <button key={m} onClick={() => { setModel(m); setShowModelMenu(false); }}
-                        className="w-full text-left px-3.5 py-2.5 text-xs font-medium transition-colors flex items-center justify-between gap-3"
-                        style={{
-                          color: model === m ? "hsl(var(--primary))" : "hsl(var(--foreground))",
-                          background: model === m ? "hsl(var(--muted))" : "transparent",
-                        }}
-                        onMouseEnter={e => { if (model !== m) (e.currentTarget as HTMLElement).style.background = "hsl(var(--muted))"; }}
-                        onMouseLeave={e => { if (model !== m) (e.currentTarget as HTMLElement).style.background = "transparent"; }}>
-                        <span>{MODEL_LABELS[m]}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold"
-                          style={{ background: "hsl(var(--muted))", color: "hsl(var(--primary))" }}>Standard</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
-            ) : (
-              <button onClick={() => openPremium(false)}
+            <>
+              <button onClick={e => { e.stopPropagation(); setShowModelMenu(v => !v); }}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all active:scale-95"
-                style={{ background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))", color: "hsl(var(--muted-foreground))" }}
-                title="Upgrade to access more models">
-                Agent
-                <Lock size={10} />
+                style={{ background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))", color: "hsl(var(--foreground))" }}>
+                {MODEL_LABELS[model]}
+                <ChevronDown size={12} style={{ color: "hsl(var(--muted-foreground))" }} />
               </button>
-            )}
+              {showModelMenu && (
+                <div className="absolute right-0 top-full mt-1.5 z-50 min-w-[185px] rounded-xl overflow-hidden"
+                  style={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", boxShadow: "0 8px 24px rgba(0,0,0,0.18)" }}
+                  onClick={e => e.stopPropagation()}>
+                  <button onClick={() => { setModel("deepseek"); setShowModelMenu(false); }}
+                    className="w-full text-left px-3.5 py-2.5 text-xs font-medium transition-colors flex items-center justify-between gap-3"
+                    style={{ color: model === "deepseek" ? "hsl(215 85% 60%)" : "hsl(var(--foreground))", background: model === "deepseek" ? "hsl(var(--muted))" : "transparent" }}
+                    onMouseEnter={e => { if (model !== "deepseek") (e.currentTarget as HTMLElement).style.background = "hsl(var(--muted))"; }}
+                    onMouseLeave={e => { if (model !== "deepseek") (e.currentTarget as HTMLElement).style.background = "transparent"; }}>
+                    <span>{MODEL_LABELS["deepseek"]}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold"
+                      style={{ background: "hsl(215 85% 55% / 0.15)", color: "hsl(215 85% 60%)" }}>Free</span>
+                  </button>
+                  {isPremium ? (
+                    <button onClick={() => { setModel("qwen"); setShowModelMenu(false); }}
+                      className="w-full text-left px-3.5 py-2.5 text-xs font-medium transition-colors flex items-center justify-between gap-3"
+                      style={{ color: model === "qwen" ? "hsl(215 85% 60%)" : "hsl(var(--foreground))", background: model === "qwen" ? "hsl(var(--muted))" : "transparent" }}
+                      onMouseEnter={e => { if (model !== "qwen") (e.currentTarget as HTMLElement).style.background = "hsl(var(--muted))"; }}
+                      onMouseLeave={e => { if (model !== "qwen") (e.currentTarget as HTMLElement).style.background = "transparent"; }}>
+                      <span>{MODEL_LABELS["qwen"]}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold"
+                        style={{ background: "hsl(38 90% 55% / 0.15)", color: "hsl(38 90% 55%)" }}>Premium</span>
+                    </button>
+                  ) : (
+                    <button onClick={() => { setShowModelMenu(false); openPremium(false); }}
+                      className="w-full text-left px-3.5 py-2.5 text-xs font-medium flex items-center justify-between gap-3 opacity-60"
+                      style={{ color: "hsl(var(--muted-foreground))" }}>
+                      <span className="flex items-center gap-1.5">{MODEL_LABELS["qwen"]} <Lock size={10} /></span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold"
+                        style={{ background: "hsl(38 90% 55% / 0.15)", color: "hsl(38 90% 55%)" }}>Premium</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
           </div>
         </header>
 
@@ -1417,8 +1421,8 @@ export default function Chat() {
                     title={imagesLoading ? "Waiting for image to process…" : undefined}
                     className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all active:scale-90"
                     style={{
-                      background: canSend ? "hsl(var(--foreground))" : "hsl(var(--muted))",
-                      color: canSend ? "hsl(var(--background))" : "hsl(var(--muted-foreground))",
+                      background: canSend ? "hsl(215 85% 55%)" : "hsl(var(--muted))",
+                      color: canSend ? "white" : "hsl(var(--muted-foreground))",
                       border: "1px solid transparent",
                     }}>
                     {imagesLoading
