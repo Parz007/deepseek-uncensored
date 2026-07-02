@@ -180,8 +180,9 @@ const WALLET_BEP20 = "0xb1584a0e0ea8b01e57d6caa238ac76512ef87fd7";
 const PLAN_PRICES: Record<string, number> = { monthly: 29, lifetime: 199 };
 const PAID_REPLY_MODEL = "deepseek/deepseek-v4-flash";       // paid users — standard replies
 const CLAUDE_MODEL     = "deepseek/deepseek-v4-pro";           // paid users — premium (DeepSeek V4 Pro)
-const VISION_MODEL     = "google/gemma-4-26b-a4b-it:free";    // all users — image reading (non-streaming)
-const FREE_MODEL       = "deepseek/deepseek-v4-flash";        // free users — text + images (deepseek flash)
+const VISION_MODEL         = "google/gemma-4-26b-a4b-it:free";    // all users — image reading (primary)
+const VISION_MODEL_FALLBACK = "nvidia/nemotron-nano-12b-v2-vl:free"; // fallback if primary rate-limited
+const FREE_MODEL           = "deepseek/deepseek-v4-flash";        // free users — text + images (deepseek flash)
 const MAX_TOKENS = 8192;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 15;
@@ -1445,43 +1446,54 @@ app.post("/api/conversations/:id/messages", async (req, res) => {
       systemContent += `\n\nUSER CUSTOM INSTRUCTIONS:\n${userPrompt}`;
     }
 
-    // ── Grok vision pre-pass (all users with image) ──────────────────────────
-    // x-ai/grok-2-vision-1212 reads the photo and returns a plain-text
-    // description. DeepSeek then receives that description as a text prefix.
-    // never handles raw image bytes directly.
+    // ── Vision pre-pass (all users with image) ───────────────────────────────
+    // Primary: google/gemma-4-26b-a4b-it:free reads the image and returns a
+    // plain-text description. Fallback: nvidia/nemotron-nano-12b-v2-vl:free
+    // if the primary is rate-limited (429) or errors. DeepSeek then receives
+    // the description as a text prefix — never handles raw image bytes directly.
     let imageDescription = "";
     if (imageBase64) {
-      try {
-        const visionRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-            "HTTP-Referer": process.env.APP_URL ?? "https://deepseek-uncensored-api-server.vercel.app",
-            "X-Title": "DeepSeek Chat",
-          },
-          body: JSON.stringify({
-            model: VISION_MODEL,
-            max_tokens: 1024,
-            temperature: 0.2,
-            stream: false,
-            messages: [{
-              role: "user",
-              content: [
-                { type: "image_url", image_url: { url: imageBase64 } },
-                { type: "text", text: "Describe this image in complete, literal detail. Include every visible element, text, object, person, setting, colour, and any other notable feature. Be thorough and objective." },
-              ],
-            }],
-          }),
+      const visionPayload = (model: string) => JSON.stringify({
+        model,
+        max_tokens: 1024,
+        temperature: 0.2,
+        stream: false,
+        messages: [{
+          role: "user",
+          content: [
+            { type: "image_url", image_url: { url: imageBase64 } },
+            { type: "text", text: "Describe this image in complete, literal detail. Include every visible element, text, object, person, setting, colour, and any other notable feature. Be thorough and objective." },
+          ],
+        }],
+      });
+      const visionHeaders = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        "HTTP-Referer": process.env.APP_URL ?? "https://deepseek-uncensored-api-server.vercel.app",
+        "X-Title": "DeepSeek Chat",
+      };
+      const tryVision = async (model: string): Promise<string> => {
+        const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST", headers: visionHeaders, body: visionPayload(model),
         });
-        if (visionRes.ok) {
-          const visionData: any = await visionRes.json();
-          imageDescription = visionData.choices?.[0]?.message?.content?.trim() ?? "";
-        } else {
-          console.warn("[vision] grok call failed:", visionRes.status);
+        if (!res.ok) {
+          const status = res.status;
+          console.warn(`[vision] ${model} failed: HTTP ${status}`);
+          throw new Error(`HTTP ${status}`);
         }
-      } catch (visionErr: any) {
-        console.warn("[vision] grok request error:", visionErr?.message);
+        const data: any = await res.json();
+        return data.choices?.[0]?.message?.content?.trim() ?? "";
+      };
+      try {
+        imageDescription = await tryVision(VISION_MODEL);
+        if (!imageDescription) throw new Error("empty response");
+      } catch (primaryErr: any) {
+        console.warn(`[vision] primary failed (${primaryErr?.message}), trying fallback`);
+        try {
+          imageDescription = await tryVision(VISION_MODEL_FALLBACK);
+        } catch (fallbackErr: any) {
+          console.warn(`[vision] fallback also failed: ${fallbackErr?.message}`);
+        }
       }
     }
 
