@@ -66,9 +66,6 @@ const MODEL_LABELS: Record<Model, string> = {
   "qwen":     "Agent",
 };
 
-// Public-folder whale video (same path used in SplashScreen)
-const WHALE_SRC = "/A_sleek_blue_and_white_3D_whale_smoothly_swings_and_sways_with_graceful.webm";
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function getUserPrompt(): string {
@@ -613,29 +610,21 @@ function Sidebar({
     <aside className="hidden md:flex flex-col w-60 flex-shrink-0 h-dvh overflow-hidden"
       style={{ borderRight: "1px solid hsl(var(--border))", background: "hsl(var(--sidebar))" }}>
 
-      {/* Logo */}
-      <div className="flex items-center justify-between px-4 pt-5 pb-4"
-        style={{ borderBottom: "1px solid hsl(var(--border))" }}>
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold"
-            style={{ background: "hsl(var(--foreground))", color: "hsl(var(--background))" }}>
-            D
-          </div>
-          <span className="font-semibold text-sm" style={{ color: "hsl(var(--foreground))" }}>DeepSeek</span>
-        </div>
-        <button onClick={toggleTheme}
-          className="w-7 h-7 rounded-lg flex items-center justify-center transition-all active:scale-90"
-          style={{ color: "hsl(var(--muted-foreground))" }}>
-          {theme === "dark" ? <Sun size={13} /> : <Moon size={13} />}
-        </button>
+      {/* App title */}
+      <div className="px-5 pt-8 pb-3">
+        <h2 style={{ fontFamily: "Georgia, serif", fontSize: "1.5rem", fontWeight: 700, color: "hsl(var(--foreground))", letterSpacing: "-0.02em" }}>
+          DeepSeek
+        </h2>
       </div>
 
       {/* New chat */}
-      <div className="px-3 py-3">
+      <div className="px-2 pb-1">
         <button onClick={onNewChat}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all active:scale-[0.98]"
-          style={{ background: "hsl(var(--muted))", color: "hsl(var(--foreground))", border: "1px solid hsl(var(--border))" }}>
-          <Plus size={14} strokeWidth={2.5} />
+          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition-all active:scale-[0.98]"
+          style={{ background: "none", color: "hsl(var(--primary))" }}>
+          <span style={{ width: 22, height: 22, borderRadius: "50%", border: "1.5px solid hsl(var(--primary))", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <Plus size={11} strokeWidth={2.5} style={{ color: "hsl(var(--primary))" }} />
+          </span>
           New chat
         </button>
       </div>
@@ -1204,19 +1193,20 @@ export default function Chat() {
           )}
 
           {isNew && !optimisticUser && (
-            <div className="flex flex-col items-center justify-center h-full gap-4 text-center px-4 pb-8">
-              <div className="w-14 h-14 rounded-2xl overflow-hidden"
-                style={{ border: "1px solid hsl(var(--border))" }}>
-                <video autoPlay loop muted playsInline className="w-full h-full object-cover">
-                  <source src={WHALE_SRC} type="video/webm" />
-                </video>
-              </div>
+            <div className="flex flex-col items-center justify-center h-full gap-5 text-center px-6 pb-10">
+              {/* Starburst / asterisk logo */}
+              <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
+                {[0, 45, 90, 135].map(angle => (
+                  <ellipse key={angle} cx="28" cy="28" rx="5.5" ry="23" fill="hsl(var(--primary))"
+                    transform={`rotate(${angle} 28 28)`} />
+                ))}
+              </svg>
               <div>
-                <p className="font-bold text-xl mb-2 tracking-tight" style={{ color: "hsl(var(--foreground))" }}>
-                  What's on your mind?
+                <p style={{ fontFamily: "Georgia, serif", fontSize: "1.6rem", fontWeight: 700, color: "hsl(var(--foreground))", lineHeight: 1.25, marginBottom: 8 }}>
+                  What can I help<br />with today?
                 </p>
-                <p className="text-sm leading-relaxed" style={{ color: "hsl(var(--muted-foreground))" }}>
-                  {MODEL_LABELS[model]}{model === "claude" ? " · Anthropic" : " · OpenRouter"}
+                <p className="text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>
+                  {isPremium ? "DeepSeek · Paid" : "DeepSeek · Free"}
                 </p>
               </div>
             </div>
@@ -1447,7 +1437,14 @@ export default function Chat() {
             </div>
           )}
 
-          <p className="text-center text-[10px] mt-2" style={{ color: "hsl(var(--muted-foreground) / 0.5)" }}>
+          {/* Model pill row */}
+          <div className="flex items-center gap-2 px-1 pb-0.5">
+            <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium"
+              style={{ background: "hsl(var(--secondary))", color: "hsl(var(--secondary-foreground))", border: "1px solid hsl(var(--border))" }}>
+              DeepSeek{isPremium ? " · Paid" : " · Free"}
+            </span>
+          </div>
+          <p className="text-center text-[10px] mt-1" style={{ color: "hsl(var(--muted-foreground) / 0.5)" }}>
             {isLimited
               ? "Resets after 7 days"
               : isStreaming
