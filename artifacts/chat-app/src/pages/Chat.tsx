@@ -61,9 +61,8 @@ const MAX_IMAGES = 1;
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 
 const MODEL_LABELS: Record<Model, string> = {
-  "deepseek": "DeepSeek",
-  "claude":   "Claude Opus 4",
-  "qwen":     "Agent",
+  "deepseek": "Agent 1",
+  "qwen":     "Agent 2",
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -823,7 +822,7 @@ export default function Chat() {
 
   useEffect(() => {
     // If a free user somehow has a paid model stored, reset to qwen
-    if (!isPremium && (model === "deepseek" || model === "claude")) {
+    if (!isPremium && model === "deepseek") {
       setModel("qwen");
     }
   }, [isPremium, model, setModel]);
@@ -1147,7 +1146,7 @@ export default function Chat() {
                   <div className="absolute right-0 top-full mt-1.5 z-50 min-w-[185px] rounded-xl overflow-hidden"
                     style={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", boxShadow: "0 8px 24px rgba(0,0,0,0.18)" }}
                     onClick={e => e.stopPropagation()}>
-                    {(["deepseek", "claude"] satisfies Model[]).map(m => (
+                    {(["deepseek"] satisfies Model[]).map(m => (
                       <button key={m} onClick={() => { setModel(m); setShowModelMenu(false); }}
                         className="w-full text-left px-3.5 py-2.5 text-xs font-medium transition-colors flex items-center justify-between gap-3"
                         style={{
@@ -1157,14 +1156,8 @@ export default function Chat() {
                         onMouseEnter={e => { if (model !== m) (e.currentTarget as HTMLElement).style.background = "hsl(var(--muted))"; }}
                         onMouseLeave={e => { if (model !== m) (e.currentTarget as HTMLElement).style.background = "transparent"; }}>
                         <span>{MODEL_LABELS[m]}</span>
-                        {m === "claude" && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold"
-                            style={{ background: "hsl(262 80% 60% / 0.15)", color: "hsl(262 80% 60%)" }}>Premium</span>
-                        )}
-                        {m === "deepseek" && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold"
-                            style={{ background: "hsl(var(--muted))", color: "hsl(var(--primary))" }}>Standard</span>
-                        )}
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold"
+                          style={{ background: "hsl(var(--muted))", color: "hsl(var(--primary))" }}>Standard</span>
                       </button>
                     ))}
                   </div>
