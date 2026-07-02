@@ -216,14 +216,11 @@ export default function Home() {
                     </div>
                     <button
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); setConfirmDeleteId(conv.id); }}
-                      style={{ opacity: 0, padding: 4, color: "hsl(var(--muted-foreground))", background: "none", border: "none", cursor: "pointer", flexShrink: 0, marginLeft: 4 }}
-                      className="group-hover:opacity-100"
+                      style={{ padding: 4, color: "hsl(var(--muted-foreground))", background: "none", border: "none", cursor: "pointer", flexShrink: 0, marginLeft: 4 }}
                       onMouseEnter={e => {
-                        (e.currentTarget as HTMLElement).style.opacity = "1";
                         (e.currentTarget as HTMLElement).style.color = "hsl(var(--destructive))";
                       }}
                       onMouseLeave={e => {
-                        (e.currentTarget as HTMLElement).style.opacity = "";
                         (e.currentTarget as HTMLElement).style.color = "hsl(var(--muted-foreground))";
                       }}
                     >
