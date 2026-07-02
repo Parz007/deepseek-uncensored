@@ -161,9 +161,10 @@ const ENGLISH_LOCK_ASSISTANT = `Language lock confirmed and active. Every respon
 //              deepseek/deepseek-v4-flash generates every reply.
 // Free users:  qwen/qwen3-30b-a3b-instruct-2507 handles everything.
 
-const PAID_REPLY_MODEL = "deepseek/deepseek-v4-flash";
-const VISION_MODEL     = "x-ai/grok-imagine-image-quality";
-const FREE_MODEL       = "qwen/qwen3-30b-a3b-instruct-2507";
+const PAID_REPLY_MODEL  = "deepseek/deepseek-v4-flash";
+const VISION_MODEL      = "x-ai/grok-imagine-image-quality";
+const FREE_MODEL        = "qwen/qwen3-30b-a3b-instruct-2507";
+const FREE_VISION_MODEL = "meta-llama/llama-3.2-11b-vision-instruct:free";
 
 // ── Tool status labels ────────────────────────────────────────────────────────
 
@@ -308,6 +309,20 @@ router.get("/conversations/:id", requireClientId, async (req, res) => {
   }
 });
 
+// Bulk delete — remove all conversations for this client (used by "Clear history")
+router.delete("/conversations", requireClientId, async (req, res) => {
+  const clientId = req.headers["x-client-id"] as string;
+  try {
+    await db
+      .delete(conversationsTable)
+      .where(eq(conversationsTable.clientId, clientId));
+    res.status(204).send();
+  } catch (err) {
+    req.log.error({ err }, "Failed to bulk-delete conversations");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 // SECURITY FIX: ownership check on delete
 router.delete("/conversations/:id", requireClientId, async (req, res) => {
   const id = Number(req.params.id);
@@ -399,7 +414,9 @@ router.post("/conversations/:id/messages", requireClientId, async (req, res) => 
     // Paid users  → deepseek/deepseek-v4-flash for replies
     //               x-ai/grok-imagine-image-quality reads photos first (two-step)
     // Free users  → qwen/qwen3-30b-a3b-instruct-2507 for everything
-    const effectiveModel = isUserActive ? PAID_REPLY_MODEL : FREE_MODEL;
+    const effectiveModel = isUserActive
+      ? PAID_REPLY_MODEL
+      : (imageInput ? FREE_VISION_MODEL : FREE_MODEL);
 
     // Resolve API key early — needed for both image description and main calls
     const apiKey = process.env.OPENROUTER_API_KEY;
