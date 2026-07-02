@@ -1301,6 +1301,19 @@ app.get("/api/conversations/:id", async (req, res) => {
   }
 });
 
+// DELETE /api/conversations — delete ALL conversations for the authenticated client
+app.delete("/api/conversations", async (req, res) => {
+  const clientId = getClientId(req);
+  if (!clientId) { res.status(401).json({ error: "x-client-id header required" }); return; }
+  try {
+    const db = getDb();
+    await db.delete(conversationsTable).where(eq(conversationsTable.clientId, clientId));
+    res.status(204).send();
+  } catch (err: any) {
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 app.delete("/api/conversations/:id", async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "invalid conversation id" }); return; }
@@ -1951,12 +1964,8 @@ app.get("/api/share/:token", async (req, res) => {
   }
 });
 
-app.use((_req, res) => res.status(404).json({ error: "Not found" }));
 
-export default app;
-
-// ── Memory endpoints ──────────────────────────────────────────────────────────
-
+// ── Memory endpoints ────────────────────────────────────────────────────────
 app.get("/api/memory", async (req, res) => {
   const clientId = getClientId(req);
   if (!clientId) { res.status(400).json({ error: "x-client-id header required" }); return; }
@@ -1981,3 +1990,7 @@ app.delete("/api/memory", async (req, res) => {
   }
 });
 
+
+app.use((_req, res) => res.status(404).json({ error: "Not found" }));
+
+export default app;
