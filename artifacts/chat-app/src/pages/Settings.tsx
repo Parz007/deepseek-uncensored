@@ -174,7 +174,7 @@ export default function Settings() {
         <Section title="About" icon={<MessageSquare size={16} />}>
           <div className="px-3 py-2 space-y-1">
             <InfoRow label="Version" value="1.0.0" />
-            <InfoRow label="Model provider" value="Google Gemini" />
+            <InfoRow label="Model provider" value="OpenRouter" />
             <InfoRow label="API" value="deepseek-uncensored-api-server.vercel.app" />
           </div>
         </Section>
