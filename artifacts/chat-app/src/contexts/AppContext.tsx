@@ -3,10 +3,7 @@ import { createContext, useContext, useEffect, useState } from "react";
   import { setClientIdGetter } from "@workspace/api-client-react";
 
   export type Theme = "dark" | "light";
-  export type Model =
-    | "deepseek"   // paid standard — DeepSeek v4 Flash
-    | "claude"     // paid premium  — Claude Opus 4
-    | "qwen";      // free tier     — Qwen3 30B
+  export type Model = "deepseek" | "qwen";
 
   interface AppContextType {
     theme: Theme;
@@ -19,7 +16,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 
   const AppContext = createContext<AppContextType | null>(null);
 
-  const VALID_MODELS: Model[] = ["deepseek", "claude", "qwen"];
+  const VALID_MODELS: Model[] = ["deepseek", "qwen"];
 
   // ── Telegram initData auth ────────────────────────────────────────────────────
 
