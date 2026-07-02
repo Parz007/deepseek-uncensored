@@ -59,6 +59,7 @@ interface SubStatus {
 const FREE_LIMIT = 20;
 const MAX_IMAGES = 1;
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+const WHALE_SRC = "/A_sleek_blue_and_white_3D_whale_smoothly_swings_and_sways_with_graceful.webm";
 
 const MODEL_LABELS: Record<Model, string> = {
   "deepseek": "Agent 1",
@@ -1187,13 +1188,12 @@ export default function Chat() {
 
           {isNew && !optimisticUser && (
             <div className="flex flex-col items-center justify-center h-full gap-5 text-center px-6 pb-10">
-              {/* Starburst / asterisk logo */}
-              <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
-                {[0, 45, 90, 135].map(angle => (
-                  <ellipse key={angle} cx="28" cy="28" rx="5.5" ry="23" fill="hsl(var(--primary))"
-                    transform={`rotate(${angle} 28 28)`} />
-                ))}
-              </svg>
+              {/* Whale mascot — small, rounded */}
+              <div className="w-20 h-20 rounded-2xl overflow-hidden flex-shrink-0" style={{ border: "1px solid hsl(var(--border))", boxShadow: "0 4px 20px rgba(0,0,0,0.15)" }}>
+                <video autoPlay loop muted playsInline className="w-full h-full object-cover">
+                  <source src={WHALE_SRC} type="video/webm" />
+                </video>
+              </div>
               <div>
                 <p style={{ fontFamily: "Georgia, serif", fontSize: "1.6rem", fontWeight: 700, color: "hsl(var(--foreground))", lineHeight: 1.25, marginBottom: 8 }}>
                   What can I help<br />with today?
