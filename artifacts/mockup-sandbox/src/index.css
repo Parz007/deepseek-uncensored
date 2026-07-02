@@ -1,185 +1,256 @@
-@import "tailwindcss";
-@import "tw-animate-css";
+import { useLocation } from "wouter";
+import { ArrowLeft, Sun, Moon, Cpu, Star, Shield, MessageSquare, Trash2 } from "lucide-react";
+import { useAppContext } from "@/contexts/AppContext";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import PremiumModal from "@/components/PremiumModal";
 
-@custom-variant dark (&:is(.dark *));
+const MODEL_OPTIONS = [
+  {
+    value: "deepseek" as const,
+    label: "DeepSeek",
+    desc: "Fast, unrestricted AI for everyday and complex tasks",
+    badge: "Paid",
+  },
+];
 
-@theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --color-background: hsl(var(--background));
-  --color-foreground: hsl(var(--foreground));
-  --color-card: hsl(var(--card));
-  --color-card-foreground: hsl(var(--card-foreground));
-  --color-popover: hsl(var(--popover));
-  --color-popover-foreground: hsl(var(--popover-foreground));
-  --color-primary: hsl(var(--primary));
-  --color-primary-foreground: hsl(var(--primary-foreground));
-  --color-secondary: hsl(var(--secondary));
-  --color-secondary-foreground: hsl(var(--secondary-foreground));
-  --color-muted: hsl(var(--muted));
-  --color-muted-foreground: hsl(var(--muted-foreground));
-  --color-accent: hsl(var(--accent));
-  --color-accent-foreground: hsl(var(--accent-foreground));
-  --color-destructive: hsl(var(--destructive));
-  --color-destructive-foreground: hsl(var(--destructive-foreground));
-  --color-border: hsl(var(--border));
-  --color-input: hsl(var(--input));
-  --color-ring: hsl(var(--ring));
-  --color-chart-1: hsl(var(--chart-1));
-  --color-chart-2: hsl(var(--chart-2));
-  --color-chart-3: hsl(var(--chart-3));
-  --color-chart-4: hsl(var(--chart-4));
-  --color-chart-5: hsl(var(--chart-5));
-  --color-sidebar: hsl(var(--sidebar));
-  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
-  --color-sidebar-primary: hsl(var(--sidebar-primary));
-  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
-  --color-sidebar-accent: hsl(var(--sidebar-accent));
-  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
-  --color-sidebar-border: hsl(var(--sidebar-border));
-  --color-sidebar-ring: hsl(var(--sidebar-ring));
+export default function Settings() {
+  const [, navigate] = useLocation();
+  const { theme, toggleTheme, model, setModel, clientId } = useAppContext();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [premiumOpen, setPremiumOpen] = useState(false);
 
-  --text-xs: 0.75rem;
-  --text-xs--line-height: calc(1 / 0.75);
-  --text-sm: 0.875rem;
-  --text-sm--line-height: calc(1.25 / 0.875);
-  --text-base: 1rem;
-  --text-base--line-height: calc(1.5 / 1);
-  --text-lg: 1.125rem;
-  --text-lg--line-height: calc(1.75 / 1.125);
-  --text-xl: 1.25rem;
-  --text-xl--line-height: calc(1.75 / 1.25);
-  --text-2xl: 1.5rem;
-  --text-2xl--line-height: calc(2 / 1.5);
-  --text-3xl: 1.875rem;
-  --text-3xl--line-height: calc(2.25 / 1.875);
-  --text-4xl: 2.25rem;
-  --text-4xl--line-height: calc(2.5 / 2.25);
-  --text-5xl: 3rem;
-  --text-5xl--line-height: 1;
-  --text-6xl: 3.75rem;
-  --text-6xl--line-height: 1;
-  --text-7xl: 4.5rem;
-  --text-7xl--line-height: 1;
-  --text-8xl: 6rem;
-  --text-8xl--line-height: 1;
-  --text-9xl: 8rem;
-  --text-9xl--line-height: 1;
+  const clearHistory = () => {
+    if (confirm("Clear all chat history? This cannot be undone.")) {
+      qc.clear();
+      toast({ title: "Chat history cleared" });
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-dvh" style={{ background: "hsl(var(--background))" }}>
+      {/* Header */}
+      <div
+        className="flex items-center gap-3 px-3 py-3 border-b"
+        style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--sidebar))" }}
+      >
+        <button
+          onClick={() => navigate("/")}
+          className="p-2 rounded-xl"
+          style={{ color: "hsl(var(--muted-foreground))" }}
+        >
+          <ArrowLeft size={18} />
+        </button>
+        <img
+          src="https://i.8upload.com/image/8f4c7cf580d96c9b/3039-removebg-preview.png"
+          alt="DeepSeek"
+          className="w-6 h-6 object-contain"
+        />
+        <p className="font-semibold text-base" style={{ color: "hsl(var(--foreground))" }}>
+          Settings
+        </p>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
+        {/* Appearance */}
+        <Section title="Appearance" icon={<Sun size={16} />}>
+          <SettingRow label="Theme" desc={theme === "dark" ? "Dark mode" : "Light mode"}>
+            <button
+              onClick={toggleTheme}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-medium"
+              style={{ background: "hsl(var(--secondary))", color: "hsl(var(--secondary-foreground))" }}
+            >
+              {theme === "dark" ? <Moon size={14} /> : <Sun size={14} />}
+              {theme === "dark" ? "Dark" : "Light"}
+            </button>
+          </SettingRow>
+        </Section>
+
+        {/* Model */}
+        <Section title="AI Model" icon={<Cpu size={16} />}>
+          <div className="space-y-2">
+            {MODEL_OPTIONS.map(opt => (
+              <button
+                key={opt.value}
+                onClick={() => setModel(opt.value)}
+                className="w-full flex items-start gap-3 px-3 py-3 rounded-xl text-left transition-colors"
+                style={{
+                  background: model === opt.value ? "hsl(var(--accent))" : "hsl(var(--secondary))",
+                  border: model === opt.value
+                    ? "1px solid hsl(var(--primary) / 0.5)"
+                    : "1px solid hsl(var(--border))",
+                }}
+              >
+                <div
+                  className="mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0"
+                  style={{
+                    borderColor: model === opt.value ? "hsl(var(--primary))" : "hsl(var(--muted-foreground))",
+                    background: model === opt.value ? "hsl(var(--primary))" : "transparent",
+                  }}
+                >
+                  {model === opt.value && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-semibold" style={{ color: "hsl(var(--foreground))" }}>
+                      {opt.label}
+                    </p>
+                    <span
+                      className="text-xs px-2 py-0.5 rounded-full font-medium"
+                      style={{
+                        background: opt.badge === "Free"
+                          ? "hsl(var(--muted))"
+                          : "hsl(var(--accent))",
+                        color: opt.badge === "Free"
+                          ? "hsl(var(--muted-foreground))"
+                          : "hsl(var(--accent-foreground))",
+                      }}
+                    >
+                      {opt.badge}
+                    </span>
+                  </div>
+                  <p className="text-xs mt-0.5" style={{ color: "hsl(var(--muted-foreground))" }}>
+                    {opt.desc}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </Section>
+
+        {/* Subscription */}
+        <Section title="Subscription" icon={<Star size={16} />}>
+          <button
+            onClick={() => setPremiumOpen(true)}
+            className="w-full flex items-center justify-between px-3 py-3 rounded-xl"
+            style={{
+              background: "hsl(var(--accent))",
+              border: "1px solid hsl(var(--primary) / 0.3)",
+            }}
+          >
+            <div>
+              <p className="text-sm font-semibold" style={{ color: "hsl(var(--foreground))" }}>
+                Upgrade to Premium
+              </p>
+              <p className="text-xs mt-0.5" style={{ color: "hsl(var(--muted-foreground))" }}>
+                Monthly $29 or Lifetime $199
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
+              style={{ background: "hsl(var(--primary))", color: "white" }}>
+              <Star size={11} />
+              View Plans
+            </div>
+          </button>
+        </Section>
+
+        {/* Data */}
+        <Section title="Data" icon={<Shield size={16} />}>
+          <SettingRow label="Clear chat history" desc="Remove all local conversations">
+            <button
+              onClick={clearHistory}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium"
+              style={{ background: "hsl(var(--destructive) / 0.12)", color: "hsl(var(--destructive))" }}
+            >
+              <Trash2 size={14} />
+              Clear
+            </button>
+          </SettingRow>
+        </Section>
+
+        {/* About */}
+        <Section title="About" icon={<MessageSquare size={16} />}>
+          <div className="px-3 py-2 space-y-1">
+            <InfoRow label="Version" value="1.0.0" />
+            <InfoRow label="Model provider" value="Google Gemini" />
+            <InfoRow label="API" value="deepseek-uncensored-api-server.vercel.app" />
+          </div>
+        </Section>
+
+        {/* Memory */}
+        <Section title="Memory" icon={<MessageSquare size={16} />}>
+          <SettingRow label="Persistent Memory" desc="Alex remembers facts about you across conversations">
+            <button
+              onClick={async () => {
+                if (!confirm("Clear Alex's memory about you? This cannot be undone.")) return;
+                try {
+                  const apiBase = import.meta.env.VITE_API_URL || "";
+                  await fetch(`${apiBase}/api/memory`, {
+                    method: "DELETE",
+                    headers: { "x-client-id": clientId ?? "" },
+                  });
+                  toast({ title: "Memory cleared", description: "Alex will start fresh next conversation." });
+                } catch {
+                  toast({ title: "Failed to clear memory", variant: "destructive" });
+                }
+              }}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-medium transition-all active:scale-95"
+              style={{ background: "hsl(var(--destructive) / 0.1)", color: "hsl(var(--destructive))", border: "1px solid hsl(var(--destructive) / 0.2)" }}
+            >
+              <Trash2 size={13} />
+              Clear
+            </button>
+          </SettingRow>
+        </Section>
+      </div>
+
+      {premiumOpen && clientId && (
+        <PremiumModal
+          clientId={clientId}
+          onClose={() => setPremiumOpen(false)}
+          onClaimSubmitted={() => setPremiumOpen(false)}
+        />
+      )}
+    </div>
+  );
 }
 
-/* LIGHT MODE - Default theme with placeholder values */
-:root {
-  --button-outline: rgba(0,0,0, .10);
-  --badge-outline: rgba(0,0,0, .05);
-  --opaque-button-border-intensity: -8;
-
-  --elevate-1: rgba(0,0,0, .03);
-  --elevate-2: rgba(0,0,0, .08);
-
-  --background: 0 0% 100%;
-  --foreground: 240 10% 3.9%;
-  --card: 0 0% 100%;
-  --card-foreground: 240 10% 3.9%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 240 10% 3.9%;
-  --primary: 240 5.9% 10%;
-  --primary-foreground: 0 0% 98%;
-  --secondary: 240 4.8% 95.9%;
-  --secondary-foreground: 240 5.9% 10%;
-  --muted: 240 4.8% 95.9%;
-  --muted-foreground: 240 3.8% 46.1%;
-  --accent: 240 4.8% 95.9%;
-  --accent-foreground: 240 5.9% 10%;
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 0 0% 98%;
-  --border: 240 5.9% 90%;
-  --input: 240 5.9% 90%;
-  --ring: 240 5.9% 10%;
-  --chart-1: 12 76% 61%;
-  --chart-2: 173 58% 39%;
-  --chart-3: 197 37% 24%;
-  --chart-4: 43 74% 66%;
-  --chart-5: 27 87% 67%;
-  --sidebar: 0 0% 98%;
-  --sidebar-foreground: 240 5.3% 26.1%;
-  --sidebar-primary: 240 5.9% 10%;
-  --sidebar-primary-foreground: 0 0% 98%;
-  --sidebar-accent: 240 4.8% 95.9%;
-  --sidebar-accent-foreground: 240 5.9% 10%;
-  --sidebar-border: 220 13% 91%;
-  --sidebar-ring: 240 5.9% 10%;
-
-  --font-sans: 'Inter', sans-serif;
-  --font-serif: Georgia, serif;
-  --font-mono: Menlo, monospace;
-  --radius: .5rem;
-  --spacing: 0.25rem;
+function Section({ title, icon, children }: {
+  title: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <div className="flex items-center gap-2 mb-3">
+        <span style={{ color: "hsl(var(--primary))" }}>{icon}</span>
+        <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: "hsl(var(--muted-foreground))" }}>
+          {title}
+        </p>
+      </div>
+      <div
+        className="rounded-2xl overflow-hidden"
+        style={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }}
+      >
+        {children}
+      </div>
+    </div>
+  );
 }
 
-/* DARK MODE */
-.dark {
-  --button-outline: rgba(255,255,255, .10);
-  --badge-outline: rgba(255,255,255, .05);
-  --opaque-button-border-intensity: 9;
-
-  --elevate-1: rgba(255,255,255, .04);
-  --elevate-2: rgba(255,255,255, .09);
-
-  --background: 240 10% 3.9%;
-  --foreground: 0 0% 98%;
-  --card: 240 10% 3.9%;
-  --card-foreground: 0 0% 98%;
-  --popover: 240 10% 3.9%;
-  --popover-foreground: 0 0% 98%;
-  --primary: 0 0% 98%;
-  --primary-foreground: 240 5.9% 10%;
-  --secondary: 240 3.7% 15.9%;
-  --secondary-foreground: 0 0% 98%;
-  --muted: 240 3.7% 15.9%;
-  --muted-foreground: 240 5% 64.9%;
-  --accent: 240 3.7% 15.9%;
-  --accent-foreground: 0 0% 98%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 0 0% 98%;
-  --border: 240 3.7% 15.9%;
-  --input: 240 3.7% 15.9%;
-  --ring: 240 4.9% 83.9%;
-  --chart-1: 220 70% 50%;
-  --chart-2: 160 60% 45%;
-  --chart-3: 30 80% 55%;
-  --chart-4: 280 65% 60%;
-  --chart-5: 340 75% 55%;
-  --sidebar: 240 5.9% 10%;
-  --sidebar-foreground: 240 4.8% 95.9%;
-  --sidebar-primary: 224.3 76.3% 48%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 240 3.7% 15.9%;
-  --sidebar-accent-foreground: 240 4.8% 95.9%;
-  --sidebar-border: 240 3.7% 15.9%;
-  --sidebar-ring: 240 4.9% 83.9%;
+function SettingRow({ label, desc, children }: {
+  label: string;
+  desc?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-3 py-3">
+      <div>
+        <p className="text-sm font-medium" style={{ color: "hsl(var(--foreground))" }}>{label}</p>
+        {desc && <p className="text-xs mt-0.5" style={{ color: "hsl(var(--muted-foreground))" }}>{desc}</p>}
+      </div>
+      {children}
+    </div>
+  );
 }
 
-@layer base {
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply font-sans antialiased bg-background text-foreground;
-  }
-}
-
-@layer utilities {
-  /* Hide ugly search cancel button in Chrome */
-  input[type="search"]::-webkit-search-cancel-button {
-    @apply hidden;
-  }
-
-  /* Placeholder styling for contentEditable div */
-  [contenteditable][data-placeholder]:empty::before {
-    content: attr(data-placeholder);
-    color: hsl(var(--muted-foreground));
-    pointer-events: none;
-  }
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between py-1">
+      <p className="text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>{label}</p>
+      <p className="text-sm font-medium" style={{ color: "hsl(var(--foreground))" }}>{value}</p>
+    </div>
+  );
 }
