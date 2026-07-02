@@ -9,15 +9,9 @@ import PremiumModal from "@/components/PremiumModal";
 const MODEL_OPTIONS = [
   {
     value: "deepseek" as const,
-    label: "DeepSeek",
+    label: "Agent 1",
     desc: "Fast, unrestricted responses for everyday tasks",
     badge: "Paid",
-  },
-  {
-    value: "claude" as const,
-    label: "Claude Opus 4",
-    desc: "Anthropic's most capable model — best for complex tasks",
-    badge: "Premium",
   },
 ];
 
@@ -28,11 +22,21 @@ export default function Settings() {
   const { toast } = useToast();
   const [premiumOpen, setPremiumOpen] = useState(false);
 
-  const clearHistory = () => {
-    if (confirm("Clear all chat history? This cannot be undone.")) {
-      qc.clear();
-      toast({ title: "Chat history cleared" });
+  const clearHistory = async () => {
+    if (!confirm("Clear all chat history? This cannot be undone.")) return;
+    try {
+      const apiBase = import.meta.env.VITE_API_URL || "";
+      const res = await fetch(`${apiBase}/api/conversations`, {
+        method: "DELETE",
+        headers: { "x-client-id": clientId ?? "" },
+      });
+      if (!res.ok) throw new Error(`Server error ${res.status}`);
+    } catch (err) {
+      toast({ title: "Failed to clear history", description: String(err), variant: "destructive" });
+      return;
     }
+    qc.clear();
+    toast({ title: "Chat history cleared" });
   };
 
   return (
