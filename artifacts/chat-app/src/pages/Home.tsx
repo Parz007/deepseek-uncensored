@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Link, useLocation } from "wouter";
 import { useListConversations, useDeleteConversation, getListConversationsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { MessageSquare, Plus, Settings, Trash2, ChevronRight, Sun, Moon } from "lucide-react";
+import { Plus, Settings, Trash2, MessageSquare, Sun, Moon, Search } from "lucide-react";
 import { useAppContext } from "@/contexts/AppContext";
 import PremiumModal from "@/components/PremiumModal";
 
@@ -11,10 +11,11 @@ function formatDate(iso: string) {
   const now = new Date();
   const diffMs = now.getTime() - d.getTime();
   const diffDays = Math.floor(diffMs / 86400000);
-  if (diffDays === 0) return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  if (diffDays === 0) return "Today";
   if (diffDays === 1) return "Yesterday";
   if (diffDays < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  if (diffDays < 365) return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
 interface SubStatus {
@@ -37,11 +38,12 @@ export default function Home() {
       onSuccess: () => queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() }),
     },
   });
-  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [showPremium, setShowPremium] = useState(false);
   const [claimSubmitted, setClaimSubmitted] = useState(false);
   const [subStatus, setSubStatus] = useState<SubStatus | null>(null);
+  const [search, setSearch] = useState("");
 
   const apiBase = import.meta.env.VITE_API_URL || "";
 
@@ -63,22 +65,15 @@ export default function Home() {
 
   if (!clientIdReady) {
     return (
-      <div className="flex items-center justify-center h-dvh" style={{ background: "hsl(var(--background))" }}>
-        <div className="w-6 h-6 rounded-full border-2 border-t-transparent animate-spin"
-          style={{ borderColor: "hsl(var(--border))", borderTopColor: "hsl(var(--primary))" }} />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100dvh", background: "hsl(var(--background))" }}>
+        <div style={{ width: 24, height: 24, borderRadius: "50%", border: "2px solid hsl(var(--border))", borderTopColor: "hsl(var(--primary))", animation: "spin 0.8s linear infinite" }} />
       </div>
     );
   }
 
   const isPremium = subStatus?.isActive ?? false;
   const isPending = subStatus?.status === "pending";
-  const msgCount = subStatus?.messageCount ?? 0;
-  const isLimited = subStatus !== null && !subStatus.isActive && msgCount >= FREE_LIMIT;
-  const isApproaching = !isPremium && !isLimited && msgCount >= 15;
-
-  const handleDeleteClick = (e: React.MouseEvent, id: number) => {
-    e.preventDefault(); e.stopPropagation(); setConfirmDeleteId(id);
-  };
+  const isLimited = subStatus !== null && !isPremium && (subStatus.messageCount ?? 0) >= FREE_LIMIT;
 
   const handleConfirmDelete = async (e: React.MouseEvent, id: number) => {
     e.preventDefault(); e.stopPropagation();
@@ -87,199 +82,207 @@ export default function Home() {
     finally { setDeletingId(null); }
   };
 
-  const handleCancelDelete = (e: React.MouseEvent) => {
-    e.preventDefault(); e.stopPropagation(); setConfirmDeleteId(null);
-  };
+  const filtered = search.trim()
+    ? conversations.filter(c => c.title?.toLowerCase().includes(search.toLowerCase()))
+    : conversations;
+
+  const userInitial = (clientId ?? "U").slice(0, 1).toUpperCase();
 
   return (
-    <div className="flex flex-col h-dvh overflow-hidden" style={{ background: "hsl(var(--background))" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100dvh", background: "hsl(var(--sidebar))", overflow: "hidden" }}>
 
-      {/* ── Header ── */}
-      <div className="flex-shrink-0 px-5 pt-9 pb-6"
-        style={{ borderBottom: "1px solid hsl(var(--border))" }}>
-
-        <div className="flex items-center justify-between">
-          {/* Wordmark */}
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold flex-shrink-0"
-              style={{ background: "hsl(var(--foreground))", color: "hsl(var(--background))" }}>
-              D
-            </div>
-            <div>
-              <h1 className="font-bold text-base leading-none tracking-tight"
-                style={{ color: "hsl(var(--foreground))" }}>
-                DeepSeek
-              </h1>
-              <p className="text-[10px] mt-0.5 font-medium tracking-widest uppercase"
-                style={{ color: "hsl(var(--muted-foreground))" }}>
-                Uncensored
-              </p>
-            </div>
-          </div>
-
-          {/* Controls */}
-          <div className="flex items-center gap-2">
-            {!isPremium && subStatus !== null && (
-              <button onClick={() => setShowPremium(true)}
-                className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all active:scale-95"
-                style={{
-                  background: isLimited ? "hsl(var(--foreground))" : "hsl(var(--muted))",
-                  color: isLimited ? "hsl(var(--background))" : isApproaching ? "hsl(var(--primary))" : "hsl(var(--muted-foreground))",
-                  border: `1px solid ${isLimited ? "transparent" : "hsl(var(--border))"}`,
-                }}>
-                {isPending ? "Pending" : isLimited ? "Upgrade" : isApproaching ? `${FREE_LIMIT - msgCount} left` : "Free"}
-              </button>
-            )}
-            {isPremium && (
-              <span className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium"
-                style={{ background: "hsl(var(--muted))", color: "hsl(142 52% 45%)", border: "1px solid hsl(var(--border))" }}>
-                Premium ✓
-              </span>
-            )}
-            <button onClick={toggleTheme}
-              className="w-9 h-9 rounded-lg flex items-center justify-center transition-all active:scale-90"
-              style={{ background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))", color: "hsl(var(--muted-foreground))" }}
-              title={theme === "dark" ? "Light mode" : "Dark mode"}>
-              {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-            </button>
-            <Link href="/settings">
-              <button className="w-9 h-9 rounded-lg flex items-center justify-center transition-all active:scale-90"
-                style={{ background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))", color: "hsl(var(--muted-foreground))" }}>
-                <Settings size={15} />
-              </button>
-            </Link>
-          </div>
-        </div>
-
-        {/* New Chat CTA */}
-        <button onClick={() => navigate("/chat/new")}
-          className="w-full mt-5 flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm transition-all active:scale-[0.98]"
-          style={{
-            background: "hsl(var(--foreground))",
-            color: "hsl(var(--background))",
-          }}>
-          <Plus size={15} strokeWidth={2.5} />
-          New Chat
+      {/* ── App title ── */}
+      <div style={{ padding: "52px 20px 4px", display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
+        <h1 style={{ fontSize: "2rem", fontWeight: 700, color: "hsl(var(--foreground))", letterSpacing: "-0.02em", fontFamily: "Georgia, serif", lineHeight: 1 }}>
+          DeepSeek
+        </h1>
+        <button
+          onClick={toggleTheme}
+          style={{ padding: 8, color: "hsl(var(--muted-foreground))", borderRadius: 10 }}
+        >
+          {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
         </button>
-
-        {isLimited && (
-          <p className="text-center text-xs mt-3" style={{ color: "hsl(var(--muted-foreground))" }}>
-            You've used all {FREE_LIMIT} free messages.{" "}
-            <button onClick={() => setShowPremium(true)} className="font-semibold underline"
-              style={{ color: "hsl(var(--primary))" }}>
-              Upgrade to continue
-            </button>
-          </p>
-        )}
       </div>
 
-      {/* ── Conversation List ── */}
-      <main className="flex-1 overflow-y-auto">
-        {isLoading ? (
-          <div className="px-4 pt-5 flex flex-col gap-2">
-            {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-16 rounded-xl animate-pulse"
-                style={{ background: "hsl(var(--muted))", opacity: 1 - i * 0.15 }} />
-            ))}
-          </div>
-        ) : conversations.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full px-8 text-center gap-4 pb-16">
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center"
-              style={{ background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))" }}>
-              <MessageSquare size={28} style={{ color: "hsl(var(--muted-foreground))" }} strokeWidth={1.5} />
-            </div>
-            <div>
-              <p className="font-semibold text-base mb-1" style={{ color: "hsl(var(--foreground))" }}>No chats yet</p>
-              <p className="text-sm leading-relaxed" style={{ color: "hsl(var(--muted-foreground))" }}>
-                Tap "New Chat" above to start a conversation
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="px-4 pt-5 pb-8">
-            <p className="text-[11px] font-semibold uppercase tracking-widest mb-3 px-1"
-              style={{ color: "hsl(var(--muted-foreground))" }}>
-              Recent
-            </p>
-            <div className="flex flex-col gap-1.5">
-              {conversations.map((conv) => {
-                const isConfirming = confirmDeleteId === conv.id;
-                const isDeleting = deletingId === conv.id;
+      {/* ── Nav items ── */}
+      <nav style={{ padding: "12px 4px 4px" }}>
+        {/* New chat */}
+        <button
+          onClick={() => navigate("/chat/new")}
+          style={{ width: "100%", display: "flex", alignItems: "center", gap: 14, padding: "11px 16px", background: "none", border: "none", cursor: "pointer" }}
+        >
+          <span style={{
+            width: 26, height: 26, borderRadius: "50%",
+            border: "1.5px solid hsl(var(--primary))",
+            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+          }}>
+            <Plus size={13} strokeWidth={2.5} style={{ color: "hsl(var(--primary))" }} />
+          </span>
+          <span style={{ fontSize: 15, fontWeight: 500, color: "hsl(var(--primary))" }}>New chat</span>
+        </button>
 
-                return (
-                  <Link key={conv.id} href={isConfirming ? "#" : `/chat/${conv.id}`}>
-                    <div className="relative flex items-center gap-3 px-3.5 py-3 rounded-xl transition-all active:scale-[0.99] group"
-                      style={{
-                        background: isConfirming ? "hsl(var(--destructive) / 0.06)" : "transparent",
-                        border: `1px solid ${isConfirming ? "hsl(var(--destructive) / 0.3)" : "transparent"}`,
-                      }}
-                      onMouseEnter={e => {
-                        if (!isConfirming) (e.currentTarget as HTMLElement).style.background = "hsl(var(--muted))";
-                      }}
-                      onMouseLeave={e => {
-                        if (!isConfirming) (e.currentTarget as HTMLElement).style.background = "transparent";
-                      }}>
+        {/* Chats */}
+        <button
+          onClick={() => {}}
+          style={{ width: "100%", display: "flex", alignItems: "center", gap: 14, padding: "11px 16px", background: "none", border: "none", cursor: "pointer" }}
+        >
+          <MessageSquare size={18} style={{ color: "hsl(var(--foreground))", flexShrink: 0 }} />
+          <span style={{ fontSize: 15, fontWeight: 500, color: "hsl(var(--foreground))" }}>Chats</span>
+        </button>
 
-                      <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 text-xs font-semibold"
-                        style={{ background: "hsl(var(--muted))", color: "hsl(var(--muted-foreground))" }}>
-                        {conv.title.slice(0, 2).toUpperCase()}
-                      </div>
+        {/* Settings */}
+        <button
+          onClick={() => navigate("/settings")}
+          style={{ width: "100%", display: "flex", alignItems: "center", gap: 14, padding: "11px 16px", background: "none", border: "none", cursor: "pointer" }}
+        >
+          <Settings size={18} style={{ color: "hsl(var(--foreground))", flexShrink: 0 }} />
+          <span style={{ fontSize: 15, fontWeight: 500, color: "hsl(var(--foreground))" }}>Settings</span>
+        </button>
+      </nav>
 
-                      {isConfirming ? (
-                        <div className="flex-1 flex items-center justify-between min-w-0 gap-2">
-                          <p className="text-sm font-medium" style={{ color: "hsl(var(--destructive))" }}>
-                            Delete this chat?
-                          </p>
-                          <div className="flex items-center gap-1.5 flex-shrink-0">
-                            <button onClick={(e) => handleConfirmDelete(e, conv.id)} disabled={isDeleting}
-                              className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all active:scale-95"
-                              style={{ background: "hsl(var(--destructive))", color: "white" }}>
-                              {isDeleting ? "…" : "Delete"}
-                            </button>
-                            <button onClick={handleCancelDelete}
-                              className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all active:scale-95"
-                              style={{ background: "hsl(var(--muted))", color: "hsl(var(--muted-foreground))" }}>
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate leading-tight"
-                              style={{ color: "hsl(var(--foreground))" }}>
-                              {conv.title}
-                            </p>
-                            <p className="text-xs mt-0.5" style={{ color: "hsl(var(--muted-foreground))" }}>
-                              {formatDate(conv.createdAt)}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button onClick={(e) => handleDeleteClick(e, conv.id)} disabled={isDeleting}
-                              className="w-7 h-7 rounded-lg flex items-center justify-center transition-all active:scale-90"
-                              style={{ color: "hsl(var(--muted-foreground))" }}
-                              onMouseEnter={e => {
-                                (e.currentTarget as HTMLElement).style.color = "hsl(var(--destructive))";
-                                (e.currentTarget as HTMLElement).style.background = "hsl(var(--destructive) / 0.08)";
-                              }}
-                              onMouseLeave={e => {
-                                (e.currentTarget as HTMLElement).style.color = "hsl(var(--muted-foreground))";
-                                (e.currentTarget as HTMLElement).style.background = "transparent";
-                              }}>
-                              <Trash2 size={13} />
-                            </button>
-                            <ChevronRight size={14} style={{ color: "hsl(var(--border))" }} />
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </Link>
-                );
-              })}
+      {/* ── Divider ── */}
+      <div style={{ height: 1, margin: "4px 0", background: "hsl(var(--border))" }} />
+
+      {/* ── Recents ── */}
+      <div style={{ flex: 1, overflowY: "auto", padding: "4px 0" }}>
+
+        {/* Search */}
+        {conversations.length > 3 && (
+          <div style={{ padding: "8px 16px 4px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 12, background: "hsl(var(--muted))", border: "1px solid hsl(var(--border))" }}>
+              <Search size={14} style={{ color: "hsl(var(--muted-foreground))", flexShrink: 0 }} />
+              <input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search chats"
+                style={{ background: "none", border: "none", outline: "none", fontSize: 14, color: "hsl(var(--foreground))", width: "100%", fontFamily: "var(--app-font-sans)" }}
+              />
             </div>
           </div>
         )}
-      </main>
+
+        {filtered.length > 0 && (
+          <p style={{ fontSize: 12, fontWeight: 600, color: "hsl(var(--muted-foreground))", padding: "12px 20px 6px", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+            Recents
+          </p>
+        )}
+
+        {isLoading && (
+          <div style={{ padding: "24px 20px", textAlign: "center" }}>
+            <p style={{ fontSize: 13, color: "hsl(var(--muted-foreground))" }}>Loading…</p>
+          </div>
+        )}
+
+        {!isLoading && filtered.length === 0 && !search && (
+          <div style={{ padding: "32px 20px", textAlign: "center" }}>
+            <p style={{ fontSize: 14, color: "hsl(var(--muted-foreground))" }}>No conversations yet</p>
+            <button
+              onClick={() => navigate("/chat/new")}
+              style={{ marginTop: 12, fontSize: 14, color: "hsl(var(--primary))", background: "none", border: "none", cursor: "pointer", fontWeight: 500 }}
+            >
+              Start your first chat →
+            </button>
+          </div>
+        )}
+
+        {filtered.map(conv => {
+          const isDeleting = deletingId === conv.id;
+          const isConfirming = confirmDeleteId === conv.id;
+          return (
+            <div key={conv.id} style={{ position: "relative" }}>
+              {isConfirming ? (
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 16px", gap: 8 }}>
+                  <span style={{ fontSize: 13, color: "hsl(var(--muted-foreground))" }}>Delete this chat?</span>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button onClick={(e) => handleConfirmDelete(e, conv.id)} style={{ fontSize: 12, color: "hsl(var(--destructive))", background: "none", border: "none", cursor: "pointer", fontWeight: 600 }}>Delete</button>
+                    <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); setConfirmDeleteId(null); }} style={{ fontSize: 12, color: "hsl(var(--muted-foreground))", background: "none", border: "none", cursor: "pointer" }}>Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <Link href={`/chat/${conv.id}`}>
+                  <div
+                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 20px", cursor: "pointer" }}
+                    className="group"
+                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "hsl(var(--muted) / 0.6)"; }}
+                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "transparent"; }}
+                  >
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <p style={{ fontSize: 14, color: "hsl(var(--foreground))", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: "1.4" }}>
+                        {isDeleting ? "Deleting…" : conv.title}
+                      </p>
+                      <p style={{ fontSize: 12, color: "hsl(var(--muted-foreground))", marginTop: 1 }}>
+                        {formatDate(conv.createdAt)}
+                      </p>
+                    </div>
+                    <button
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); setConfirmDeleteId(conv.id); }}
+                      style={{ opacity: 0, padding: 4, color: "hsl(var(--muted-foreground))", background: "none", border: "none", cursor: "pointer", flexShrink: 0, marginLeft: 4 }}
+                      className="group-hover:opacity-100"
+                      onMouseEnter={e => {
+                        (e.currentTarget as HTMLElement).style.opacity = "1";
+                        (e.currentTarget as HTMLElement).style.color = "hsl(var(--destructive))";
+                      }}
+                      onMouseLeave={e => {
+                        (e.currentTarget as HTMLElement).style.opacity = "";
+                        (e.currentTarget as HTMLElement).style.color = "hsl(var(--muted-foreground))";
+                      }}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </Link>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* ── Bottom: user + upgrade ── */}
+      <div style={{ borderTop: "1px solid hsl(var(--border))", padding: "12px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{
+            width: 32, height: 32, borderRadius: "50%",
+            background: "hsl(var(--secondary))",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            flexShrink: 0,
+          }}>
+            <span style={{ fontSize: 14, fontWeight: 600, color: "hsl(var(--foreground))" }}>{userInitial}</span>
+          </div>
+          {isPremium ? (
+            <span style={{ fontSize: 13, color: "hsl(var(--foreground))", fontWeight: 500 }}>Premium</span>
+          ) : (
+            <button
+              onClick={() => setShowPremium(true)}
+              style={{ fontSize: 13, color: "hsl(var(--primary))", background: "none", border: "none", cursor: "pointer", fontWeight: 500 }}
+            >
+              Upgrade →
+            </button>
+          )}
+        </div>
+        <button
+          onClick={() => navigate("/settings")}
+          style={{ padding: 6, color: "hsl(var(--muted-foreground))", background: "none", border: "none", cursor: "pointer", borderRadius: 8 }}
+        >
+          <Settings size={18} />
+        </button>
+      </div>
+
+      {/* ── Floating new chat button (Chats-view style) ── */}
+      <div style={{ position: "fixed", bottom: 80, right: 20, zIndex: 50 }}>
+        <button
+          onClick={() => navigate("/chat/new")}
+          style={{
+            display: "flex", alignItems: "center", gap: 8,
+            padding: "12px 20px", borderRadius: 9999,
+            background: "hsl(var(--primary))", color: "hsl(var(--primary-foreground))",
+            fontSize: 15, fontWeight: 600, boxShadow: "0 4px 20px hsl(var(--primary) / 0.4)",
+            border: "none", cursor: "pointer",
+          }}
+        >
+          <Plus size={16} strokeWidth={2.5} />
+          New chat
+        </button>
+      </div>
 
       {showPremium && clientId && (
         <PremiumModal
