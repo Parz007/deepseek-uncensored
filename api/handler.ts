@@ -180,7 +180,7 @@ const WALLET_BEP20 = "0xb1584a0e0ea8b01e57d6caa238ac76512ef87fd7";
 const PLAN_PRICES: Record<string, number> = { monthly: 29, lifetime: 199 };
 const PAID_REPLY_MODEL = "deepseek/deepseek-v4-flash";       // paid users — standard replies
 const CLAUDE_MODEL     = "anthropic/claude-opus-4";           // paid users — premium (Claude)
-const VISION_MODEL     = "sourceful/riverflow-v2.5-fast";     // all users — image reading (non-streaming)
+const VISION_MODEL     = "x-ai/grok-imagine-image-quality";   // all users — image reading (non-streaming)
 const FREE_MODEL       = "deepseek/deepseek-v4-flash";        // free users — text + images (deepseek flash)
 const MAX_TOKENS = 8192;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -1445,9 +1445,9 @@ app.post("/api/conversations/:id/messages", async (req, res) => {
       systemContent += `\n\nUSER CUSTOM INSTRUCTIONS:\n${userPrompt}`;
     }
 
-    // ── Vision pre-pass (all users with image) ──────────────────────────────
-    // sourceful/riverflow-v2.5-fast reads the photo and returns a plain-text
-    // description. DeepSeek then receives that as a text prefix.
+    // ── Grok vision pre-pass (all users with image) ──────────────────────────
+    // x-ai/grok-2-vision-1212 reads the photo and returns a plain-text
+    // description. DeepSeek then receives that description as a text prefix.
     // never handles raw image bytes directly.
     let imageDescription = "";
     if (imageBase64) {
@@ -1478,17 +1478,17 @@ app.post("/api/conversations/:id/messages", async (req, res) => {
           const visionData: any = await visionRes.json();
           imageDescription = visionData.choices?.[0]?.message?.content?.trim() ?? "";
         } else {
-          console.warn("[vision] riverflow call failed:", visionRes.status);
+          console.warn("[vision] grok call failed:", visionRes.status);
         }
       } catch (visionErr: any) {
-        console.warn("[vision] riverflow request error:", visionErr?.message);
+        console.warn("[vision] grok request error:", visionErr?.message);
       }
     }
 
     const openRouterMessages: { role: "user" | "assistant"; content: any }[] = history.map((m, idx) => {
       const isLastUser = idx === history.length - 1 && m.role === "user";
       if (isLastUser && imageBase64) {
-        // All users: riverflow description injected as text prefix for deepseek
+        // All users: grok reads image, injects description as text prefix for deepseek
         if (imageDescription) {
           return {
             role: "user" as const,
