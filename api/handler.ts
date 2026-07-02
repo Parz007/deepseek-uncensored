@@ -180,8 +180,8 @@ const WALLET_BEP20 = "0xb1584a0e0ea8b01e57d6caa238ac76512ef87fd7";
 const PLAN_PRICES: Record<string, number> = { monthly: 29, lifetime: 199 };
 const PAID_REPLY_MODEL = "deepseek/deepseek-v4-flash";       // paid users — standard replies
 const CLAUDE_MODEL     = "anthropic/claude-opus-4";           // paid users — premium (Claude)
-const VISION_MODEL     = "x-ai/grok-imagine-image-quality";  // paid users — image reading (non-streaming)
-const FREE_MODEL       = "qwen/qwen3-30b-a3b-instruct-2507"; // free users — text + images
+const VISION_MODEL     = "sourceful/riverflow-v2.5-fast";     // all users — image reading (non-streaming)
+const FREE_MODEL       = "deepseek/deepseek-v4-flash";        // free users — text + images (deepseek flash)
 const MAX_TOKENS = 8192;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 15;
@@ -1445,12 +1445,12 @@ app.post("/api/conversations/:id/messages", async (req, res) => {
       systemContent += `\n\nUSER CUSTOM INSTRUCTIONS:\n${userPrompt}`;
     }
 
-    // ── Grok vision pre-pass (paid users with image) ────────────────────────
-    // x-ai/grok-imagine-image-quality reads the photo and returns a plain-text
-    // description. deepseek then receives that description as a text prefix so it
+    // ── Vision pre-pass (all users with image) ──────────────────────────────
+    // sourceful/riverflow-v2.5-fast reads the photo and returns a plain-text
+    // description. DeepSeek then receives that as a text prefix.
     // never handles raw image bytes directly.
     let imageDescription = "";
-    if (imageBase64 && isUserActive) {
+    if (imageBase64) {
       try {
         const visionRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
@@ -1478,24 +1478,24 @@ app.post("/api/conversations/:id/messages", async (req, res) => {
           const visionData: any = await visionRes.json();
           imageDescription = visionData.choices?.[0]?.message?.content?.trim() ?? "";
         } else {
-          console.warn("[vision] grok call failed:", visionRes.status);
+          console.warn("[vision] riverflow call failed:", visionRes.status);
         }
       } catch (visionErr: any) {
-        console.warn("[vision] grok request error:", visionErr?.message);
+        console.warn("[vision] riverflow request error:", visionErr?.message);
       }
     }
 
     const openRouterMessages: { role: "user" | "assistant"; content: any }[] = history.map((m, idx) => {
       const isLastUser = idx === history.length - 1 && m.role === "user";
       if (isLastUser && imageBase64) {
-        if (isUserActive && imageDescription) {
-          // Paid path: inject grok description as text prefix for deepseek
+        // All users: riverflow description injected as text prefix for deepseek
+        if (imageDescription) {
           return {
             role: "user" as const,
             content: `[The user sent an image. Image description:]\n${imageDescription}\n\n[User's message:]\n${m.content?.trim() || "What is in this image?"}`,
           };
         }
-        // Free path: qwen receives the image as a multimodal block
+        // Fallback: send image directly if vision pre-pass failed
         return {
           role: "user" as const,
           content: [
